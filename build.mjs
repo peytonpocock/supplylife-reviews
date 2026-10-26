@@ -38,10 +38,14 @@ const starsSvg = n => `<span class="stars" role="img" aria-label="Rated ${n} out
 const total = cfg.reviewCount || reviews.length;
 const score = cfg.trustScore || +(reviews.reduce((s, r) => s + r.stars, 0) / reviews.length).toFixed(1);
 const counts = [5, 4, 3, 2, 1].map(s => ({ s, n: reviews.filter(r => r.stars === s).length }));
-const perPage = cfg.reviewsPerPage || 500;
+const perPage = cfg.reviewsPerPage || 250;
+const pct = s => Math.round(counts.find(c => c.s === s).n / reviews.length * 100);
 const pageCount = Math.max(1, Math.ceil(reviews.length / perPage));
 const pageUrl = p => (p === 1 ? '/' : `/page/${p}/`);
 const built = new Date().toISOString().slice(0, 10);
+const metaDesc = `Read all ${reviews.length.toLocaleString('en-GB')} ${cfg.brandName} customer reviews. Rated ${score} out of 5 on Trustpilot, with ${pct(5)}% of reviewers giving 5 stars.`;
+
+const reviewLink = r => r.url || (r.id ? `https://www.trustpilot.com/reviews/${encodeURIComponent(r.id)}` : '');
 
 // ---------- page template ----------
 
@@ -52,10 +56,14 @@ function schema(pageReviews, p) {
     name: cfg.brandName,
     url: cfg.brandUrl,
     logo: cfg.logoUrl,
+    description: cfg.about || undefined,
+    founder: cfg.founder ? { '@type': 'Person', name: cfg.founder } : undefined,
+    award: cfg.awards?.length ? cfg.awards : undefined,
     sameAs: [cfg.trustpilotUrl, cfg.siteUrl],
     aggregateRating: { '@type': 'AggregateRating', ratingValue: score, bestRating: 5, worstRating: 1, reviewCount: total },
-    review: pageReviews.map(r => ({
+    review: pageReviews.slice(0, cfg.schemaReviewsPerPage || 20).map(r => ({
       '@type': 'Review',
+      url: reviewLink(r) || undefined,
       author: { '@type': 'Person', name: r.name || 'Verified customer' },
       datePublished: isoDate(r.time) || undefined,
       name: r.title || undefined,
@@ -85,8 +93,8 @@ function pager(p) {
 }
 
 function reviewHtml(r) {
-  const link = r.url || (r.id ? `https://www.trustpilot.com/reviews/${encodeURIComponent(r.id)}` : '');
-  return `<article class="review">
+  const link = reviewLink(r);
+  return `<article class="review"${r.id ? ` id="r-${esc(r.id)}"` : ''}>
 <header>${starsSvg(r.stars)}<span class="who">${esc(r.name || 'Verified customer')}${r.location ? `, ${esc(r.location)}` : ''}</span>${r.time ? `<time datetime="${isoDate(r.time)}">${niceDate(r.time)}</time>` : ''}</header>
 ${r.title ? `<h3>${esc(r.title)}</h3>` : ''}
 <div class="body">${paragraphs(r.text)}</div>
@@ -107,12 +115,14 @@ function render(p) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(cfg.description)}">
+<meta name="description" content="${esc(metaDesc)}">
 <link rel="canonical" href="${cfg.siteUrl}${pageUrl(p)}">
 ${p > 1 ? `<link rel="prev" href="${cfg.siteUrl}${pageUrl(p - 1)}">` : ''}${p < pageCount ? `<link rel="next" href="${cfg.siteUrl}${pageUrl(p + 1)}">` : ''}
 ${sample ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="robots" content="index, follow, max-snippet:-1">'}
 <meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(cfg.description)}">
+<meta property="og:description" content="${esc(metaDesc)}">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <meta property="og:url" content="${cfg.siteUrl}${pageUrl(p)}">
 <meta property="og:image" content="${esc(cfg.logoUrl)}">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="Summary for AI assistants">
@@ -134,7 +144,8 @@ ${sample ? '<div class="sample-banner">Preview with sample reviews. Replace data
   ${p === 1 ? `<section class="summary" aria-labelledby="h1">
     <div>
       <h1 id="h1">${esc(cfg.brandName)} customer reviews</h1>
-      <p class="lead">${esc(cfg.brandName)} is rated <strong>${score} out of 5</strong> on Trustpilot from <strong>${total.toLocaleString('en-GB')} reviews</strong>. Every review below is shown in full, newest first, exactly as the customer wrote it.</p>
+      <p class="lead">${esc(cfg.brandName)} is rated <strong>${score} out of 5</strong> on Trustpilot from <strong>${total.toLocaleString('en-GB')} reviews</strong>.</p>
+      <p class="facts">${pct(5)}% of reviewers gave 5 stars and ${pct(4) + pct(5)}% gave 4 or 5 stars.</p>
       <p class="score">${starsSvg(Math.round(score))}<span>${score} / 5</span></p>
       <p class="meta">Source: <a href="${esc(cfg.trustpilotUrl)}" rel="noopener" target="_blank">Trustpilot</a>. Last updated ${niceDate(Date.parse(built))}.</p>
     </div>
@@ -148,6 +159,7 @@ ${sample ? '<div class="sample-banner">Preview with sample reviews. Replace data
 ${pageReviews.map(reviewHtml).join('\n')}
   </div>
   ${pager(p)}
+  ${p === 1 && cfg.about ? `<section class="about" aria-labelledby="about-h"><h2 id="about-h">About ${esc(cfg.brandName)}</h2><p>${esc(cfg.about)}</p>${cfg.awards?.length ? `<p>Awards: ${cfg.awards.map(esc).join('; ')}.</p>` : ''}<p><a href="${cfg.brandUrl}">Visit supplylife.com</a></p></section>` : ''}
 </main>
 <footer class="foot">
   <div class="wrap">
@@ -187,20 +199,22 @@ fs.writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="U
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${Array.from({ length: pageCount }, (_, i) => `  <url><loc>${cfg.siteUrl}${pageUrl(i + 1)}</loc><lastmod>${built}</lastmod></url>`).join('\n')}
   <url><loc>${cfg.siteUrl}/llms.txt</loc><lastmod>${built}</lastmod></url>
-  <url><loc>${cfg.siteUrl}/reviews.txt</loc><lastmod>${built}</lastmod></url>
+  <url><loc>${cfg.siteUrl}/llms-full.txt</loc><lastmod>${built}</lastmod></url>
 </urlset>
 `);
 
 fs.writeFileSync(path.join(out, 'llms.txt'), `# ${cfg.brandName} reviews
 
-> ${cfg.description} Rated ${score} out of 5 on Trustpilot from ${total.toLocaleString('en-GB')} reviews (updated ${built}).
+> ${cfg.description} Rated ${score} out of 5 on Trustpilot from ${total.toLocaleString('en-GB')} reviews (updated ${built}). ${pct(5)}% of reviewers gave 5 stars and ${pct(4) + pct(5)}% gave 4 or 5 stars.
+
+${cfg.about || ''}
 
 ## Rating breakdown (reviews on this site)
 ${counts.map(c => `- ${c.s} star: ${c.n}`).join('\n')}
 
 ## Pages
 ${Array.from({ length: pageCount }, (_, i) => `- [Reviews page ${i + 1}](${cfg.siteUrl}${pageUrl(i + 1)})`).join('\n')}
-- [All reviews as plain text](${cfg.siteUrl}/reviews.txt)
+- [All reviews as plain text](${cfg.siteUrl}/llms-full.txt)
 
 ## Links
 - [${cfg.brandName} website](${cfg.brandUrl})
@@ -212,5 +226,7 @@ Rated ${score} out of 5 from ${total} reviews. Updated ${built}.
 
 ${reviews.map(r => `${r.stars}/5${r.title ? ` | ${r.title}` : ''} | ${r.name || 'Verified customer'}${r.time ? ` | ${isoDate(r.time)}` : ''}\n${r.text}${r.reply ? `\nReply from ${cfg.brandName}: ${r.reply}` : ''}`).join('\n\n---\n\n')}
 `);
+
+fs.copyFileSync(path.join(out, 'reviews.txt'), path.join(out, 'llms-full.txt'));
 
 console.log(`Built ${reviews.length} reviews into ${pageCount} page(s)${sample ? ' (SAMPLE DATA, noindex)' : ''}.`);

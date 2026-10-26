@@ -7,6 +7,14 @@
   "trustpilotBusinessUnitId": "5fd10349cce98f000132af9e",
   "trustScore": 4.8,
   "reviewCount": 2762,
-  "reviewsPerPage": 500,
-  "description": "Every customer review of Supply Life, the UK food intolerance and gut health testing company, collected on Trustpilot."
+  "reviewsPerPage": 250,
+  "schemaReviewsPerPage": 20,
+  "description": "Every customer review of Supply Life, the UK food intolerance and gut health testing company, collected on Trustpilot.",
+  "about": "Supply Life is a UK health company offering at-home food intolerance and sensitivity testing, one-to-one consultations and personalised food plans to help people find the foods behind their symptoms. It was founded by Ricky Singh after he managed his own IBS through diet.",
+  "founder": "Ricky Singh",
+  "awards": [
+    "Best for Food Sensitivity and Food Intolerance Tests 2022 (GHP)",
+    "Best for Food Sensitivity and Food Intolerance Tests 2023 (GHP)",
+    "Best for Food Sensitivity and Food Intolerance Tests 2024 (GHP)"
+  ]
 }
