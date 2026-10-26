@@ -15,7 +15,7 @@ A plain HTML site that lists every Supply Life Trustpilot review, so AI crawlers
 
 Use one of these:
 
-1. **Trustpilot CSV export:** save it as `data/reviews.csv`. Column names are matched loosely, so the standard export works as is.
+1. **Trustpilot export:** run `node import-csv.mjs path/to/export.csv`. It reads the UTF-16, tab separated file Trustpilot gives you and writes `data/reviews.json` with only public fields (no emails or ids). Commit that JSON, never the raw export.
 2. **Trustpilot API:** `TRUSTPILOT_API_KEY=xxxx node fetch-trustpilot.mjs` saves `data/reviews.json` and updates the score and total in `site.config.json`.
 
 With neither file present the build uses `data/sample-reviews.csv`, shows a yellow "sample" banner and blocks all crawlers, so the placeholder can never be indexed.

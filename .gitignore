@@ -2,3 +2,5 @@ dist/
 node_modules/
 .wrangler/
 data/reviews.csv
+*.csv
+!data/sample-reviews.csv

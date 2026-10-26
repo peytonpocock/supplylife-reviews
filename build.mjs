@@ -4,76 +4,13 @@
 // If neither exists it uses data/sample-reviews.csv and marks every page noindex.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fromCsv } from './csv.mjs';
 
 const root = path.dirname(new URL(import.meta.url).pathname);
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'site.config.json'), 'utf8'));
 const out = path.join(root, 'dist');
 
 // ---------- load reviews ----------
-
-function parseCsv(text) {
-  const rows = [];
-  let row = [], field = '', inQuotes = false;
-  text = text.replace(/^﻿/, '');
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (c === '"') inQuotes = false;
-      else field += c;
-    } else if (c === '"') inQuotes = true;
-    else if (c === ',') { row.push(field); field = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); field = '';
-      if (row.some(v => v !== '')) rows.push(row);
-      row = [];
-    } else field += c;
-  }
-  row.push(field);
-  if (row.some(v => v !== '')) rows.push(row);
-  return rows;
-}
-
-// Trustpilot export column names vary a little, so match them loosely.
-function pickColumn(headers, patterns, exclude) {
-  for (const p of patterns) {
-    const i = headers.findIndex(h => p.test(h) && !(exclude && exclude.test(h)));
-    if (i !== -1) return i;
-  }
-  return -1;
-}
-
-function fromCsv(file) {
-  const [headers, ...rows] = parseCsv(fs.readFileSync(file, 'utf8'));
-  const h = headers.map(x => x.trim());
-  const col = {
-    id: pickColumn(h, [/^review id$/i, /^id$/i]),
-    date: pickColumn(h, [/review created/i, /^date/i, /created/i], /reply/i),
-    name: pickColumn(h, [/consumer.*name/i, /reviewer/i, /author/i, /^name$/i, /user ?name/i]),
-    title: pickColumn(h, [/review title/i, /^title$/i, /headline/i]),
-    text: pickColumn(h, [/review content/i, /review text/i, /^content$/i, /^text$/i, /body/i]),
-    stars: pickColumn(h, [/stars/i, /rating/i]),
-    location: pickColumn(h, [/consumer.*country/i, /country/i]),
-    url: pickColumn(h, [/review url/i, /^url$/i, /link/i]),
-    reply: pickColumn(h, [/(company|business) reply$/i, /reply (content|text)/i, /^reply$/i])
-  };
-  if (col.text === -1 || col.stars === -1) {
-    throw new Error(`Could not find review text and star columns in ${file}. Headers: ${h.join(' | ')}`);
-  }
-  const get = (r, k) => (col[k] === -1 ? '' : (r[col[k]] || '').trim());
-  return rows.map(r => ({
-    id: get(r, 'id'),
-    date: get(r, 'date'),
-    name: get(r, 'name'),
-    title: get(r, 'title'),
-    text: get(r, 'text'),
-    stars: parseInt(get(r, 'stars'), 10),
-    location: get(r, 'location'),
-    url: get(r, 'url'),
-    reply: get(r, 'reply')
-  }));
-}
 
 function loadReviews() {
   const json = path.join(root, 'data/reviews.json');
