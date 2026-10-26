@@ -23,8 +23,7 @@ a { color: var(--brand-dark); }
 .top { border-bottom: 1px solid var(--line); }
 .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .logo img { display: block; height: 32px; width: auto;
-  /* Force the logo to solid black: grey it out, darken, then push contrast so every mark goes black and any light background stays white. */
-  filter: grayscale(1) brightness(0.6) contrast(1000); }
+  filter: brightness(0); }
 .shop { font-weight: 600; font-size: 14px; text-decoration: none; color: #121212; background: var(--yellow); padding: 8px 14px; border-radius: 6px; }
 .shop:hover { background: var(--yellow-dark); }
 
