@@ -42,7 +42,11 @@ const perPage = cfg.reviewsPerPage || 250;
 const pct = s => Math.round(counts.find(c => c.s === s).n / reviews.length * 100);
 const pageCount = Math.max(1, Math.ceil(reviews.length / perPage));
 const pageUrl = p => (p === 1 ? '/' : `/page/${p}/`);
-const built = new Date().toISOString().slice(0, 10);
+// "Last updated" = date of the newest review in the data, not the build date,
+// so redeploying without new reviews doesn't make the date look fresher than it is.
+// Can be overridden with "reviewsUpdated": "YYYY-MM-DD" in site.config.json.
+const newest = reviews.map(r => String(r.date || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop();
+const built = cfg.reviewsUpdated || newest || new Date().toISOString().slice(0, 10);
 const metaDesc = `Read all ${reviews.length.toLocaleString('en-GB')} ${cfg.brandName} customer reviews. Rated ${score} out of 5 on Trustpilot, with ${pct(5)}% of reviewers giving 5 stars.`;
 
 const reviewLink = r => r.url || (r.id ? `https://www.trustpilot.com/reviews/${encodeURIComponent(r.id)}` : '');
